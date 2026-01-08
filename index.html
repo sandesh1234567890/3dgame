@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Neon Night Driver - Select Your Ride</title>
+    <!-- Handtrack.js for Gesture Control -->
+    <script src="https://cdn.jsdelivr.net/npm/handtrackjs@0.0.13/dist/handtrack.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        #score-board {
+            color: #0ff;
+            font-size: 24px;
+            padding: 20px;
+            text-shadow: 0 0 10px #0ff;
+            text-align: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            position: relative;
+        }
+        .stat-box {
+            display: inline-block;
+        }
+        #gear-box {
+            color: #ff00ff;
+            font-weight: bold;
+        }
+        #cam-btn {
+            pointer-events: auto;
+            background: rgba(0, 255, 255, 0.2);
+            border: 1px solid #0ff;
+            color: #0ff;
+            padding: 4px 8px; /* Smaller padding */
+            font-family: inherit;
+            cursor: pointer;
+            font-size: 10px; /* Smaller font */
+            position: absolute;
+            left: 10px;
+            top: 10px;
+            z-index: 20;
+        }
+        #cam-btn:hover {
+            background: rgba(0, 255, 255, 0.5);
+        }
+        
+        @media (max-width: 768px) {
+            #score-board {
+                font-size: 18px;
+                padding: 10px 10px 10px 60px; /* Padding for cam btn */
+            }
+        }
+
+        #controls-hint {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 14px;
+            text-align: center;
+            padding-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+        }
+        /* Camera UI */
+        #camera-feed {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 350px; 
+            height: 200px;
+            border: 2px solid #0ff;
+            background: #000;
+            z-index: 5;
+            opacity: 0.9;
+            pointer-events: auto;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+            transition: opacity 0.3s;
+        }
+        #camera-feed:hover {
+            opacity: 1;
+        }
+        #camera-status {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            color: #0ff;
+            font-size: 12px;
+            font-weight: bold;
+            background: rgba(0,0,0,0.8);
+            padding: 4px 8px;
+            border-radius: 4px;
+            z-index: 6;
+            text-transform: uppercase;
+        }
+        #cam-close-btn {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 24px;
+            height: 24px;
+            background: rgba(255, 0, 0, 0.6);
+            color: white;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+            font-size: 16px;
+        }
+        #cam-close-btn:hover {
+            background: #f00;
+        }
+        #video-element {
+            display: none; 
+        }
+        #cam-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+            transform: scaleX(-1); /* Mirror effect */
+            background: #111;
+        }
+        
+        #game-over, #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.95);
+            padding: 40px;
+            border: 2px solid #0ff;
+            border-radius: 10px;
+            z-index: 10;
+            box-shadow: 0 0 30px #0ff;
+            pointer-events: auto;
+            width: 80%;
+            max-width: 500px;
+        }
+        #game-over {
+            display: none;
+            border-color: #f00;
+            box-shadow: 0 0 30px #f00;
+        }
+        
+        button.main-btn {
+            background: #0ff;
+            color: black;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-family: inherit;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 2px;
+            transition: 0.2s;
+            width: 100%;
+        }
+        button.main-btn:hover {
+            background: #fff;
+            box-shadow: 0 0 15px #fff;
+        }
+        #game-over button {
+            background: #f00;
+            color: white;
+        }
+
+        /* Vehicle Selection Styles */
+        #vehicle-selector {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .vehicle-option {
+            border: 1px solid #555;
+            padding: 15px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+            background: rgba(0,0,0,0.5);
+            width: 100px;
+        }
+        .vehicle-option:hover {
+            border-color: #fff;
+            background: rgba(255,255,255,0.1);
+        }
+        .vehicle-option.selected {
+            border-color: #0ff;
+            background: rgba(0, 255, 255, 0.2);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+        }
+        .vehicle-icon {
+            font-size: 24px;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .vehicle-name {
+            font-size: 12px;
+            color: #ccc;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div id="score-board">
+            <button id="cam-btn" onclick="toggleCamera()">CAM: FAR</button>
+            <div class="stat-box">DIST: <span id="score">0</span>m</div>
+            <div class="stat-box">SPEED: <span id="speed">0</span> km/h</div>
+            <div class="stat-box">GEAR: <span id="gear-box">N</span></div>
+        </div>
+
+        <!-- Camera Preview -->
+        <div id="camera-feed">
+            <div id="cam-close-btn" onclick="document.getElementById('camera-feed').style.display='none'">×</div>
+            <span id="camera-status">System Standby...</span>
+            <canvas id="cam-canvas"></canvas>
+            <video id="video-element"></video>
+        </div>
+
+        <div id="controls-hint">
+            <div>RIGHT FIST = GAS</div>
+            <div>LEFT PALM = BRAKE (DOWNSHIFT)</div>
+            <div>TILT HANDS = STEER</div>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen">
+        <h1 style="color: #0ff; margin: 0 0 20px 0;">NEON NIGHT DRIVER</h1>
+        <p style="margin-bottom: 20px;">Dual Hand Steering System</p>
+        
+        <div id="vehicle-selector">
+            <div id="opt-car1" class="vehicle-option selected" onclick="selectVehicle('car1')">
+                <span class="vehicle-icon">🚗</span>
+                <span class="vehicle-name">Neon Cruiser</span>
+            </div>
+            <div id="opt-car2" class="vehicle-option" onclick="selectVehicle('car2')">
+                <span class="vehicle-icon">🏎️</span>
+                <span class="vehicle-name">Plasma Racer</span>
+            </div>
+            <div id="opt-ship" class="vehicle-option" onclick="selectVehicle('ship')">
+                <span class="vehicle-icon">🚀</span>
+                <span class="vehicle-name">Void Glider</span>
+            </div>
+        </div>
+
+        <p style="font-size: 14px; color: #888;">Ensure camera permission is granted</p>
+        <button class="main-btn" onclick="startGame()">START ENGINE</button>
+    </div>
+
+    <div id="game-over">
+        <h1 style="color: #f00; margin: 0 0 20px 0;">CRITICAL FAILURE</h1>
+        <p>Vehicle Destroyed.</p>
+        <p>Final Distance: <span id="final-score">0</span>m</p>
+        <button class="main-btn" onclick="resetGame()">Reboot System</button>
+    </div>
+
+    <!-- Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- 6-Gear System ---
+        const GEARS = [
+            { max: 0.3, label: '1', minPitch: 40, maxPitch: 100 },
+            { max: 0.6, label: '2', minPitch: 50, maxPitch: 120 },
+            { max: 0.9, label: '3', minPitch: 60, maxPitch: 140 },
+            { max: 1.3, label: '4', minPitch: 70, maxPitch: 150 },
+            { max: 1.7, label: '5', minPitch: 75, maxPitch: 160 },
+            { max: 2.4, label: '6', minPitch: 80, maxPitch: 170 } 
+        ];
+
+        // --- Sound Manager ---
+        class SoundManager {
+            constructor() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.engineOsc = null;
+                this.modOsc = null; 
+                this.modGain = null;
+                this.gainNode = null;
+                this.filterNode = null;
+                this.isInitialized = false;
+            }
+
+            init() {
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                
+                this.engineOsc = this.ctx.createOscillator();
+                this.engineOsc.type = 'sawtooth';
+                this.engineOsc.frequency.value = 50;
+
+                this.modOsc = this.ctx.createOscillator();
+                this.modOsc.type = 'sine';
+                this.modOsc.frequency.value = 25; 
+
+                this.modGain = this.ctx.createGain();
+                this.modGain.gain.value = 100;
+
+                this.gainNode = this.ctx.createGain();
+                this.gainNode.gain.value = 0.05; 
+
+                this.filterNode = this.ctx.createBiquadFilter();
+                this.filterNode.type = 'lowpass';
+                this.filterNode.Q.value = 2; 
+                this.filterNode.frequency.value = 200; 
+
+                this.modOsc.connect(this.modGain);
+                this.modGain.connect(this.engineOsc.frequency);
+                
+                this.engineOsc.connect(this.filterNode);
+                this.filterNode.connect(this.gainNode);
+                this.gainNode.connect(this.ctx.destination);
+
+                this.engineOsc.start();
+                this.modOsc.start();
+                this.isInitialized = true;
+            }
+
+            updateEngine(speed, gearIndex) {
+                if (!this.isInitialized) return;
+
+                const gearInfo = GEARS[gearIndex];
+                const gearMinSpeed = gearIndex === 0 ? 0 : GEARS[gearIndex-1].max;
+                const gearRange = gearInfo.max - gearMinSpeed;
+                
+                let rpm = (speed - gearMinSpeed) / gearRange;
+                if (rpm < 0) rpm = 0;
+                if (rpm > 1) rpm = 1;
+                if (speed < 0.05) rpm = 0.1; 
+
+                const pitchRange = gearInfo.maxPitch - gearInfo.minPitch;
+                const targetPitch = gearInfo.minPitch + (rpm * pitchRange);
+
+                this.engineOsc.frequency.setTargetAtTime(targetPitch, this.ctx.currentTime, 0.1);
+                this.modOsc.frequency.setTargetAtTime(targetPitch * 0.5, this.ctx.currentTime, 0.1);
+
+                const filterFreq = 100 + (rpm * 600) + (gearIndex * 50);
+                this.filterNode.frequency.setTargetAtTime(filterFreq, this.ctx.currentTime, 0.1);
+
+                const vol = 0.05 + (rpm * 0.05);
+                this.gainNode.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.1);
+            }
+
+            crash() {
+                if (!this.isInitialized) return;
+                const bufferSize = this.ctx.sampleRate * 0.8;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-3 * i / bufferSize); 
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const noiseGain = this.ctx.createGain();
+                noiseGain.gain.value = 0.6;
+                noise.connect(noiseGain);
+                noiseGain.connect(this.ctx.destination);
+                noise.start();
+                
+                this.engineOsc.stop();
+                this.modOsc.stop();
+                this.isInitialized = false;
+            }
+        }
+
+        // --- Tuning ---
+        const TUNING = {
+            MAX_SPEED: 2.4,         
+            ACCELERATION: 0.007,    
+            FRICTION: 0.004, 
+            STEERING_SENSITIVITY: 0.13, 
+            STEERING_SMOOTHING: 0.08,   
+            DEADZONE: 20, 
+            MAX_TILT_PIXELS: 100,
+            CAM_LAG: 0.1,          
+            CAM_TILT: 0.15,
+            OBSTACLE_CHANCE: 0.025
+        };
+
+        const CAM_POSITIONS = {
+            NEAR: { pos: new THREE.Vector3(0, 2.5, 5), rot: -0.2 },
+            FAR: { pos: new THREE.Vector3(0, 5, 12), rot: -0.35 }
+        };
+
+        // --- State ---
+        let scene, camera, renderer;
+        let car, road;
+        let roadLines = [];
+        let buildings = [];
+        let obstacles = [];
+        let carWheels = []; 
+        let windParticles; 
+        let spaceship; 
+        let soundManager;
+        
+        let gameActive = false;
+        let score = 0;
+        let speed = 0;
+        let currentGear = 0;
+        let currentSteerAngle = 0; 
+        
+        let currentCamMode = 'FAR'; 
+        let cameraTarget = CAM_POSITIONS.FAR.pos.clone();
+        let cameraTargetRot = CAM_POSITIONS.FAR.rot;
+
+        // NEW: Player Selection State
+        let selectedVehicleType = 'car1'; // car1, car2, ship
+
+        const input = {
+            isGasPressed: false,
+            isBraking: false,
+            rawSteerInput: 0, 
+            handAngle: 0
+        };
+
+        // --- Hand Tracking ---
+        let model = null;
+        let isVideoPlaying = false;
+        const video = document.getElementById("video-element");
+        const camCanvas = document.getElementById("cam-canvas");
+        const camCtx = camCanvas.getContext("2d");
+        const camStatus = document.getElementById("camera-status");
+
+        const modelParams = {
+            flipHorizontal: true, 
+            maxNumBoxes: 2, 
+            iouThreshold: 0.5, 
+            scoreThreshold: 0.65 
+        };
+
+        // --- Init ---
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x010101);
+            scene.fog = new THREE.FogExp2(0x010101, 0.012);
+
+            camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.copy(CAM_POSITIONS.FAR.pos);
+            camera.rotation.x = CAM_POSITIONS.FAR.rot;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0x404040);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            dirLight.position.set(20, 40, 10);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            // Car light will be attached to the player vehicle in creation function
+
+            createRoad();
+            createBuildings(); 
+            // Player vehicle is now created on start game
+            createWindParticles(); 
+            createSpaceship(); 
+            createGridEnvironment();
+            setupKeyboardInputs(); 
+            
+            soundManager = new SoundManager();
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate();
+        }
+
+        // --- UI Logic ---
+        window.selectVehicle = function(type) {
+            selectedVehicleType = type;
+            // Update UI
+            document.querySelectorAll('.vehicle-option').forEach(el => el.classList.remove('selected'));
+            document.getElementById('opt-' + type).classList.add('selected');
+        }
+
+        window.startGame = function() {
+            document.getElementById('start-screen').style.display = 'none';
+            // Create the selected vehicle
+            createPlayerVehicle(selectedVehicleType);
+            soundManager.init();
+            initHandTracking();
+            gameActive = true;
+        }
+
+        window.toggleCamera = function() {
+            const btn = document.getElementById('cam-btn');
+            if (currentCamMode === 'FAR') {
+                currentCamMode = 'NEAR';
+                cameraTarget.copy(CAM_POSITIONS.NEAR.pos);
+                cameraTargetRot = CAM_POSITIONS.NEAR.rot;
+                btn.innerText = "CAM: NEAR";
+            } else {
+                currentCamMode = 'FAR';
+                cameraTarget.copy(CAM_POSITIONS.FAR.pos);
+                cameraTargetRot = CAM_POSITIONS.FAR.rot;
+                btn.innerText = "CAM: FAR";
+            }
+        }
+
+        function createGridEnvironment() {
+            const gridHelper = new THREE.GridHelper(400, 100, 0x111111, 0x080808);
+            gridHelper.position.y = -0.1;
+            gridHelper.position.z = -100;
+            scene.add(gridHelper);
+        }
+
+        // --- Hand Tracking ---
+        function initHandTracking() {
+            camStatus.innerText = "Loading AI...";
+            handTrack.load(modelParams).then(lmodel => {
+                model = lmodel;
+                camStatus.innerText = "Waiting for Cam...";
+                handTrack.startVideo(video).then(status => {
+                    if (status) {
+                        isVideoPlaying = true;
+                        camStatus.innerText = "TRACKING ACTIVE";
+                        camStatus.style.color = "#0f0";
+                        runDetection();
+                    } else {
+                        camStatus.innerText = "CAM DENIED";
+                        camStatus.style.color = "#f00";
+                    }
+                });
+            });
+        }
+
+        function runDetection() {
+            model.detect(video).then(predictions => {
+                camCtx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+                camCtx.save();
+                camCtx.scale(-1, 1);
+                camCtx.translate(-camCanvas.width, 0);
+                camCtx.drawImage(video, 0, 0, camCanvas.width, camCanvas.height);
+                camCtx.restore();
+                
+                const w = camCanvas.width;
+                const h = camCanvas.height;
+
+                camCtx.strokeStyle = "rgba(0, 255, 255, 0.3)";
+                camCtx.lineWidth = 2;
+                camCtx.strokeRect(w*0.05, h*0.1, w*0.9, h*0.8); 
+
+                camCtx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+                camCtx.setLineDash([5, 5]);
+                camCtx.beginPath();
+                camCtx.moveTo(0, h/2);
+                camCtx.lineTo(w, h/2);
+                camCtx.stroke();
+                camCtx.setLineDash([]);
+
+                let validHands = predictions.filter(p => p.label !== 'face');
+
+                if (validHands.length >= 2) {
+                    validHands.sort((a, b) => a.bbox[0] - b.bbox[0]);
+                    const leftHand = validHands[0];
+                    const rightHand = validHands[1];
+
+                    const lCx = leftHand.bbox[0] + leftHand.bbox[2]/2;
+                    const lCy = leftHand.bbox[1] + leftHand.bbox[3]/2;
+                    const rCx = rightHand.bbox[0] + rightHand.bbox[2]/2;
+                    const rCy = rightHand.bbox[1] + rightHand.bbox[3]/2;
+
+                    camCtx.save();
+                    camCtx.scale(-1, 1);
+                    camCtx.translate(-w, 0);
+                    camCtx.beginPath();
+                    camCtx.moveTo(lCx, lCy);
+                    camCtx.lineTo(rCx, rCy);
+                    camCtx.lineWidth = 4;
+                    camCtx.strokeStyle = "#00ffff"; 
+                    camCtx.stroke();
+                    camCtx.restore();
+
+                    // Tilt
+                    const yDiff = rCy - lCy; 
+                    let steer = 0;
+                    if (Math.abs(yDiff) > TUNING.DEADZONE) {
+                        steer = (Math.abs(yDiff) - TUNING.DEADZONE) / (TUNING.MAX_TILT_PIXELS - TUNING.DEADZONE);
+                        steer *= Math.sign(yDiff);
+                    }
+                    if (steer > 1) steer = 1;
+                    if (steer < -1) steer = -1;
+                    input.rawSteerInput = steer;
+
+                    // Gestures
+                    const isRightGrip = rightHand.label !== 'open';
+                    const isLeftOpen = leftHand.label === 'open';
+
+                    if (isRightGrip) {
+                        input.isGasPressed = true;
+                        input.isBraking = false;
+                        camStatus.innerText = `DRIVE | STEER: ${steer.toFixed(2)}`;
+                        camStatus.style.color = "#0f0";
+                    } else if (isLeftOpen) {
+                        input.isGasPressed = false;
+                        input.isBraking = true;
+                        camStatus.innerText = "BRAKING (-1 GEAR)";
+                        camStatus.style.color = "#f00";
+                    } else {
+                        input.isGasPressed = false;
+                        input.isBraking = false;
+                        camStatus.innerText = "COASTING";
+                        camStatus.style.color = "#ff0";
+                    }
+
+                } else {
+                    input.rawSteerInput = 0;
+                    input.isGasPressed = false;
+                    input.isBraking = false;
+                    camStatus.innerText = "SEARCHING HANDS...";
+                    camStatus.style.color = "#f00";
+                }
+
+                if (isVideoPlaying) {
+                    requestAnimationFrame(runDetection);
+                }
+            });
+        }
+
+        // --- Object Creation ---
+
+        function createRoad() {
+            const geometry = new THREE.PlaneGeometry(30, 2000);
+            const material = new THREE.MeshPhongMaterial({ 
+                color: 0x111111,
+                side: THREE.DoubleSide
+            });
+            road = new THREE.Mesh(geometry, material);
+            road.rotation.x = -Math.PI / 2;
+            road.position.z = -900;
+            road.receiveShadow = true;
+            scene.add(road);
+
+            const borderGeo = new THREE.PlaneGeometry(1, 2000);
+            const borderMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+            const leftLine = new THREE.Mesh(borderGeo, borderMat);
+            leftLine.rotation.x = -Math.PI / 2;
+            leftLine.position.set(-14, 0.1, -900);
+            scene.add(leftLine);
+            const rightLine = new THREE.Mesh(borderGeo, borderMat);
+            rightLine.rotation.x = -Math.PI / 2;
+            rightLine.position.set(14, 0.1, -900);
+            scene.add(rightLine);
+
+            for(let i=0; i<40; i++) {
+                spawnRoadLine(-i * 50);
+            }
+        }
+
+        function createBuildings() {
+            for(let i=0; i<30; i++) { spawnBuilding(-30 - Math.random()*20); }
+            for(let i=0; i<30; i++) { spawnBuilding(30 + Math.random()*20); }
+        }
+
+        function spawnBuilding(xPos) {
+            const height = 10 + Math.random() * 30;
+            const width = 5 + Math.random() * 10;
+            const geo = new THREE.BoxGeometry(width, height, width);
+            const mat = new THREE.MeshPhongMaterial({ 
+                color: 0x050505,
+                emissive: 0x111111,
+            });
+            const b = new THREE.Mesh(geo, mat);
+            b.position.set(xPos, height/2, -Math.random()*800);
+            const edges = new THREE.EdgesGeometry(geo);
+            const color = Math.random() > 0.5 ? 0xff00ff : 0x00ffff;
+            const edgeLine = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: color }));
+            b.add(edgeLine);
+            scene.add(b);
+            buildings.push(b);
+        }
+
+        function spawnRoadLine(zPos) {
+            const geometry = new THREE.PlaneGeometry(0.5, 15);
+            const material = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+            const line = new THREE.Mesh(geometry, material);
+            line.rotation.x = -Math.PI / 2;
+            line.position.set(0, 0.05, zPos);
+            scene.add(line);
+            roadLines.push(line);
+        }
+
+        // --- NEW: Player Vehicle Creation Logic ---
+        function createPlayerVehicle(type) {
+            car = new THREE.Group();
+            carWheels = []; // Reset wheels
+
+            // Attach dynamic light to player
+            const carLight = new THREE.PointLight(0x00ffff, 1.5, 40);
+            carLight.position.set(0, 5, 0);
+            car.add(carLight);
+
+            if (type === 'car1') buildCar1(car);
+            else if (type === 'car2') buildCar2(car);
+            else if (type === 'ship') buildSpaceshipPlayer(car);
+
+            scene.add(car);
+        }
+
+        function buildCar1(group) {
+            // Neon Cruiser (Original)
+            const chassisGeo = new THREE.BoxGeometry(2, 0.5, 4);
+            const chassisMat = new THREE.MeshPhongMaterial({ color: 0x1a1a1a, flatShading: true });
+            const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+            chassis.position.y = 0.5;
+            chassis.castShadow = true;
+            group.add(chassis);
+
+            const topGeo = new THREE.BoxGeometry(1.6, 0.6, 2.5);
+            const topMat = new THREE.MeshPhongMaterial({ color: 0x222222 });
+            const top = new THREE.Mesh(topGeo, topMat);
+            top.position.y = 1.0;
+            top.position.z = -0.5;
+            group.add(top);
+
+            const tailGeo = new THREE.BoxGeometry(0.6, 0.1, 0.1);
+            const tailMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            const tailL = new THREE.Mesh(tailGeo, tailMat);
+            tailL.position.set(-0.6, 0.6, 2.01);
+            group.add(tailL);
+            const tailR = new THREE.Mesh(tailGeo, tailMat);
+            tailR.position.set(0.6, 0.6, 2.01);
+            group.add(tailR);
+
+            addWheels(group);
+        }
+
+        function buildCar2(group) {
+            // Plasma Racer (Sporty)
+            const bodyGeo = new THREE.BoxGeometry(1.8, 0.4, 4.2);
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0x4b0082, emissive: 0x110033 }); // Indigo
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.4;
+            group.add(body);
+
+            // Cockpit
+            const cabinGeo = new THREE.ConeGeometry(0.9, 2.5, 4);
+            const cabinMat = new THREE.MeshPhongMaterial({ color: 0x000000, shininess: 100 });
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.rotation.x = -Math.PI/2;
+            cabin.position.set(0, 0.8, -0.2);
+            group.add(cabin);
+
+            // Spoiler
+            const spoilGeo = new THREE.BoxGeometry(2, 0.1, 0.5);
+            const spoilMat = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+            const spoil = new THREE.Mesh(spoilGeo, spoilMat);
+            spoil.position.set(0, 1.0, 1.8);
+            group.add(spoil);
+
+            addWheels(group);
+        }
+
+        function buildSpaceshipPlayer(group) {
+            // Void Glider (Playable Ship)
+            const hullGeo = new THREE.ConeGeometry(1.2, 5, 3); // Triangular prism feel
+            const hullMat = new THREE.MeshPhongMaterial({ color: 0x222222, flatShading: true });
+            const hull = new THREE.Mesh(hullGeo, hullMat);
+            hull.rotation.x = Math.PI/2;
+            hull.rotation.z = Math.PI; // Point forward
+            hull.position.y = 1.5;
+            group.add(hull);
+
+            // Wings
+            const wingGeo = new THREE.BoxGeometry(3.5, 0.1, 1.5);
+            const wingMat = new THREE.MeshPhongMaterial({ color: 0x00aaaa, emissive: 0x004444 });
+            const wing = new THREE.Mesh(wingGeo, wingMat);
+            wing.position.set(0, 1.5, 1);
+            group.add(wing);
+
+            // Engine Glow
+            const engGeo = new THREE.CylinderGeometry(0.6, 0.3, 0.5, 8);
+            const engMat = new THREE.MeshBasicMaterial({ color: 0xff00ff });
+            const eng = new THREE.Mesh(engGeo, engMat);
+            eng.rotation.x = Math.PI/2;
+            eng.position.set(0, 1.5, 2.5);
+            group.add(eng);
+        }
+
+        function addWheels(group) {
+            const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 16);
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+            wheelGeo.rotateZ(Math.PI / 2);
+            
+            const positions = [
+                [-1.1, 0.4, 1.2], [1.1, 0.4, 1.2],
+                [-1.1, 0.4, -1.2], [1.1, 0.4, -1.2]
+            ];
+            positions.forEach(pos => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(...pos);
+                // Rim
+                const rimGeo = new THREE.BoxGeometry(0.7, 0.1, 0.2);
+                const rimMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+                const rim = new THREE.Mesh(rimGeo, rimMat);
+                w.add(rim); 
+                const rim2 = rim.clone();
+                rim2.rotation.x = Math.PI/2;
+                w.add(rim2); 
+                
+                group.add(w);
+                carWheels.push(w); 
+            });
+        }
+
+        // --- Wind & Environment ---
+        function createWindParticles() {
+            const particleCount = 200;
+            const geo = new THREE.BufferGeometry();
+            const positions = [];
+            for(let i=0; i<particleCount; i++) {
+                positions.push((Math.random() - 0.5) * 60); 
+                positions.push((Math.random()) * 20); 
+                positions.push(-Math.random() * 200); 
+            }
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({color: 0x00ffff, size: 0.2, transparent: true, opacity: 0.6});
+            windParticles = new THREE.Points(geo, mat);
+            scene.add(windParticles);
+        }
+
+        function createSpaceship() {
+            spaceship = new THREE.Group();
+            const hullGeo = new THREE.ConeGeometry(1, 4, 4);
+            const hullMat = new THREE.MeshPhongMaterial({color: 0x555555, flatShading: true});
+            const hull = new THREE.Mesh(hullGeo, hullMat);
+            hull.rotation.x = Math.PI/2; 
+            spaceship.add(hull);
+            const wingGeo = new THREE.BoxGeometry(4, 0.2, 1);
+            const wingMat = new THREE.MeshBasicMaterial({color: 0xff00ff});
+            const wing = new THREE.Mesh(wingGeo, wingMat);
+            spaceship.add(wing);
+            spaceship.position.set(0, 20, -500); 
+            scene.add(spaceship);
+        }
+
+        function spawnObstacle() {
+            if (Math.random() > 0.5) spawnCarType1();
+            else spawnCarType2();
+        }
+
+        function spawnCarType1() {
+            const obsGroup = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(2.2, 0.8, 4.5);
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0x880000, emissive: 0x220000 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.5;
+            obsGroup.add(body);
+            const topGeo = new THREE.BoxGeometry(1.8, 0.6, 2);
+            const topMat = new THREE.MeshPhongMaterial({ color: 0x111111 });
+            const top = new THREE.Mesh(topGeo, topMat);
+            top.position.y = 1.2;
+            obsGroup.add(top);
+            addLightsToCar(obsGroup, 0xffff00);
+            const lane = Math.random() > 0.5 ? 7 : -7;
+            obsGroup.position.set(lane, 0, -500);
+            scene.add(obsGroup);
+            obstacles.push(obsGroup);
+        }
+
+        function spawnCarType2() {
+            const obsGroup = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(1.8, 0.5, 4);
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0xaaaa00, emissive: 0x444400 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.4;
+            obsGroup.add(body);
+            const cockpitGeo = new THREE.ConeGeometry(0.8, 2, 4);
+            const cockpitMat = new THREE.MeshPhongMaterial({ color: 0x000000 });
+            const cockpit = new THREE.Mesh(cockpitGeo, cockpitMat);
+            cockpit.rotation.x = -Math.PI/2; 
+            cockpit.position.set(0, 0.8, 0);
+            obsGroup.add(cockpit);
+            addLightsToCar(obsGroup, 0x00ffff);
+            const lane = Math.random() > 0.5 ? 7 : -7;
+            obsGroup.position.set(lane, 0, -500);
+            scene.add(obsGroup);
+            obstacles.push(obsGroup);
+        }
+
+        function addLightsToCar(group, color) {
+            const lightGeo = new THREE.BoxGeometry(0.4, 0.2, 0.1);
+            const lightMat = new THREE.MeshBasicMaterial({ color: color });
+            const lLight = new THREE.Mesh(lightGeo, lightMat);
+            lLight.position.set(-0.6, 0.5, -2.05); 
+            group.add(lLight);
+            const rLight = new THREE.Mesh(lightGeo, lightMat);
+            rLight.position.set(0.6, 0.5, -2.05);
+            group.add(rLight);
+            const tLightMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            const tl = new THREE.Mesh(lightGeo, tLightMat);
+            tl.position.set(-0.6, 0.6, 2.05);
+            group.add(tl);
+            const tr = new THREE.Mesh(lightGeo, tLightMat);
+            tr.position.set(0.6, 0.6, 2.05);
+            group.add(tr);
+        }
+
+        function setupKeyboardInputs() {
+            document.addEventListener('keydown', (e) => {
+                if(e.key === 'ArrowLeft') input.rawSteerInput = -1;
+                if(e.key === 'ArrowRight') input.rawSteerInput = 1;
+                if(e.key === 'ArrowUp' || e.code === 'Space') input.isGasPressed = true;
+            });
+            document.addEventListener('keyup', (e) => {
+                if(e.key === 'ArrowLeft' || e.key === 'ArrowRight') input.rawSteerInput = 0;
+                if(e.key === 'ArrowUp' || e.code === 'Space') input.isGasPressed = false;
+            });
+        }
+
+        function updatePhysics() {
+            if (!gameActive) return;
+
+            const target = input.rawSteerInput;
+            currentSteerAngle += (target - currentSteerAngle) * TUNING.STEERING_SMOOTHING;
+
+            let gearIndex = 0;
+            for(let i=0; i<GEARS.length; i++) {
+                if (speed < GEARS[i].max) { gearIndex = i; break; }
+                gearIndex = GEARS.length - 1; 
+            }
+            currentGear = GEARS[gearIndex];
+            document.getElementById('gear-box').innerText = currentGear.label;
+
+            if (input.isGasPressed) {
+                const gearLimit = currentGear.max;
+                const percentOfGear = speed / gearLimit;
+                let inertiaFactor = 1.0;
+                if (speed < 0.2) inertiaFactor = 0.5 + (speed * 2.5); 
+                const torque = (1.0 - (percentOfGear * 0.7)) * inertiaFactor; 
+                let accel = TUNING.ACCELERATION * torque;
+                if(accel < 0.001) accel = 0.001; 
+                speed += accel;
+                if (speed > TUNING.MAX_SPEED) speed = TUNING.MAX_SPEED;
+            } else if (input.isBraking) {
+                speed -= TUNING.FRICTION * 4; 
+                if (speed < 0) speed = 0;
+            } else {
+                speed -= TUNING.FRICTION; 
+                if (speed < 0) speed = 0;
+            }
+
+            if(soundManager) soundManager.updateEngine(speed, gearIndex);
+
+            if (speed > 0.01) {
+                const turnFactor = Math.min(speed, 0.8); 
+                car.position.x += currentSteerAngle * TUNING.STEERING_SENSITIVITY * (0.5 + turnFactor);
+            }
+
+            car.rotation.z = -currentSteerAngle * 0.20; 
+            const targetPitch = input.isGasPressed ? -0.06 : (input.isBraking ? 0.05 : 0);
+            car.rotation.x += (targetPitch - car.rotation.x) * 0.1;
+
+            // Handle Wheel OR Hover Animation
+            if (selectedVehicleType === 'ship') {
+                // Bobbing animation for ship
+                car.position.y = Math.sin(Date.now() * 0.003) * 0.2; 
+            } else {
+                // Wheel spin for cars
+                const wheelRotSpeed = speed * 4.0; 
+                carWheels.forEach(w => {
+                    w.rotation.x -= wheelRotSpeed; 
+                });
+            }
+
+            if (car.position.x > 13) { car.position.x = 13; speed *= 0.95; }
+            if (car.position.x < -13) { car.position.x = -13; speed *= 0.95; }
+
+            const targetCamX = car.position.x * 0.6;
+            camera.position.x += (targetCamX - camera.position.x) * TUNING.CAM_LAG;
+            camera.position.y += (cameraTarget.y - camera.position.y) * 0.05;
+            camera.position.z += (cameraTarget.z - camera.position.z) * 0.05;
+            camera.rotation.x += (cameraTargetRot - camera.rotation.x) * 0.05;
+            const targetCamRotZ = -currentSteerAngle * TUNING.CAM_TILT;
+            camera.rotation.z += (targetCamRotZ - camera.rotation.z) * 0.05;
+
+            const moveDelta = speed;
+            const envSpeed = moveDelta * 6; 
+
+            roadLines.forEach(line => {
+                line.position.z += envSpeed; 
+                if (line.position.z > 20) line.position.z = -500;
+            });
+
+            buildings.forEach(b => {
+                b.position.z += envSpeed;
+                if (b.position.z > 50) {
+                    b.position.z = -800 - Math.random() * 200; 
+                }
+            });
+
+            if (windParticles) {
+                const positions = windParticles.geometry.attributes.position.array;
+                windParticles.scale.z = 1 + (speed * 10);
+                for(let i=2; i<positions.length; i+=3) {
+                    positions[i] += envSpeed * 1.5; 
+                    if(positions[i] > 10) {
+                        positions[i] = -200; 
+                        positions[i-2] = (Math.random() - 0.5) * 60; 
+                        positions[i-1] = Math.random() * 20; 
+                    }
+                }
+                windParticles.geometry.attributes.position.needsUpdate = true;
+            }
+
+            if (spaceship) {
+                spaceship.position.z += 1.5; 
+                spaceship.rotation.z = Math.sin(Date.now() * 0.001) * 0.2;
+                if(spaceship.position.z > 50) {
+                    if(Math.random() < 0.01) {
+                        spaceship.position.z = -800;
+                        spaceship.position.x = (Math.random() - 0.5) * 100;
+                    }
+                }
+            }
+
+            if (Math.random() < TUNING.OBSTACLE_CHANCE && speed > 0.5) {
+                let canSpawn = true;
+                if(obstacles.length > 0) {
+                     const lastObs = obstacles[obstacles.length-1];
+                     if(lastObs.position.z < -120) canSpawn = false; 
+                }
+                if(canSpawn) spawnObstacle();
+            }
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.position.z += envSpeed - (speed * 0.1); 
+                
+                if (obs.position.z > -3.5 && obs.position.z < 3.5) {
+                    if (Math.abs(obs.position.x - car.position.x) < 2.5) {
+                        if(soundManager) soundManager.crash();
+                        gameOver();
+                    }
+                }
+
+                if (obs.position.z > 20) {
+                    scene.remove(obs);
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            score += speed * 2;
+            document.getElementById('score').innerText = Math.floor(score/100);
+            document.getElementById('speed').innerText = Math.floor(speed * 180); 
+        }
+
+        function gameOver() {
+            gameActive = false;
+            document.getElementById('game-over').style.display = 'block';
+            document.getElementById('final-score').innerText = Math.floor(score/100);
+            document.getElementById('ui-layer').style.pointerEvents = 'auto';
+        }
+
+        window.resetGame = function() {
+            gameActive = true;
+            score = 0;
+            speed = 0;
+            car.position.x = 0;
+            currentSteerAngle = 0;
+            
+            obstacles.forEach(o => scene.remove(o));
+            obstacles = [];
+
+            if(soundManager) soundManager.init();
+
+            document.getElementById('game-over').style.display = 'none';
+            document.getElementById('ui-layer').style.pointerEvents = 'none';
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updatePhysics();
+            renderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
